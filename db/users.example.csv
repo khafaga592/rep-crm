@@ -1,0 +1,9 @@
+full_name,email,role,manager_email,area,phone
+أحمد فتحي,ceo@avento.example,admin,,مدينة نصر,01000000001
+منى عبد الرحمن,mona@avento.example,manager,ceo@avento.example,مدينة نصر,01000000002
+طارق سليم,tarek@avento.example,manager,ceo@avento.example,سموحة,01000000003
+هشام فؤاد,hesham@avento.example,supervisor,mona@avento.example,مدينة نصر,01000000004
+دينا مصطفى,dina@avento.example,supervisor,mona@avento.example,6 أكتوبر,01000000005
+كريم عادل,karim@avento.example,supervisor,tarek@avento.example,سموحة,01000000006
+سارة يوسف,sara@avento.example,supervisor,tarek@avento.example,المنصورة,01000000007
+محمود فتحي,mahmoud.fathy@avento.example,rep,hesham@avento.example,مدينة نصر,01000000008

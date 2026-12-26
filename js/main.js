@@ -8,6 +8,7 @@
   var selectedLogin = null;
   var draft = { prods: [], samples: {}, doc: null };
   var timerHandle = null;
+  var cloudReady = false, cloudErr = '';
 
   /* ---------- المسار ---------- */
   function parseHash() {
@@ -50,6 +51,11 @@
 
   /* ---------- رسم ---------- */
   function render() {
+    if (global.Cloud && Cloud.enabled() && !cloudReady) {
+      app.innerHTML = Cloud.loginPage(cloudErr);
+      decorate();
+      return;
+    }
     var s = S.session();
     if (!s) { app.innerHTML = P.login(); bindLoginSearch(); decorate(); return; }
     var user = M.user(s.userId);
@@ -151,7 +157,23 @@
         UI.toast('أهلًا ' + u.name.split(' ')[0]);
         break;
       }
-      case 'logout': S.logout(); UI.closeSheet(); selectedLogin = null; go('#/today'); render(); break;
+      case 'logout':
+        if (global.Cloud && Cloud.enabled()) { Cloud.signOut().then(function () { cloudReady = false; S.logout(); UI.closeSheet(); render(); }); break; }
+        S.logout(); UI.closeSheet(); selectedLogin = null; go('#/today'); render(); break;
+      case 'cloud-login': {
+        var em = (document.getElementById('cl-email') || {}).value;
+        var pw = (document.getElementById('cl-pass') || {}).value;
+        if (!em || !pw) { UI.toast('اكتب الإيميل وكلمة السر'); break; }
+        var btn = el; btn.disabled = true; btn.textContent = 'جاري الدخول…';
+        Cloud.signIn(em, pw).then(function (res) {
+          if (res.error) throw new Error(res.error.message);
+          return Cloud.hydrate().then(function (db) {
+            S.replaceDb(db); S.login(res.data.user.id); cloudReady = true; cloudErr = ''; render();
+            UI.toast('أهلًا');
+          });
+        }).catch(function (e) { cloudErr = 'تعذّر الدخول: ' + e.message; render(); });
+        break;
+      }
       case 'pick-doc': {
         document.querySelectorAll('#doc-pick .chip').forEach(function (c) { c.classList.remove('on'); });
         el.classList.add('on');
@@ -201,6 +223,28 @@
       case 'export-rep': exportRep(id); break;
     }
   });
+
+  /* ---------- السحابة ---------- */
+  function cloudBoot() {
+    Cloud.init()
+      .then(function () { return Cloud.session(); })
+      .then(function (sess) {
+        if (!sess) { cloudReady = false; render(); return; }
+        return Cloud.hydrate().then(function (db) {
+          S.replaceDb(db);
+          S.login(sess.user.id);
+          cloudReady = true;
+          render();
+        });
+      })
+      .catch(function (e) { cloudErr = e.message || String(e); cloudReady = false; render(); });
+  }
+
+  function cloudPush(promise, okMsg, failMsg) {
+    if (!Cloud.enabled()) return;
+    promise.then(function () { if (okMsg) UI.toast(okMsg); })
+      .catch(function (e) { UI.toast((failMsg || 'اتحفظ محليًا') + ' — هيترفع لما النت يرجع'); console.warn(e); });
+  }
 
   /* ---------- الزيارة ---------- */
   function startVisit(user, accId, planId) {
@@ -265,6 +309,12 @@
     if (pe) pe.status = 'done';
     S.log(user.id, 'تسجيل زيارة', 'زيارة', v.id, acc.name + ' — ' + U.hhmm(v.startAt));
     S.save();
+    if (global.Cloud && Cloud.enabled()) {
+      v.clientId = (crypto.randomUUID ? crypto.randomUUID() : v.id);
+      cloudPush(Cloud.pushVisit(v), null, 'الزيارة محفوظة على الجهاز');
+      Cloud.markPlanDone(v.planId);
+      Cloud.logAudit('تسجيل زيارة', 'زيارة', v.id, acc.name);
+    }
     RC.visitDraft.clearActive();
     draft = { prods: [], samples: {}, doc: null };
     UI.toast(navigator.onLine ? 'تم حفظ الزيارة — في انتظار موافقة المدير' : 'النت مقطوع — الزيارة محفوظة على الجهاز وهتترفع أول ما يرجع');
@@ -279,6 +329,10 @@
     v.status = 'approved'; v.approvedBy = user.id; v.approvedAt = new Date().toISOString();
     S.log(user.id, 'اعتماد زيارة', 'زيارة', v.id, (M.account(v.accountId) || {}).name || '');
     S.save(); UI.closeSheet(); UI.toast('تم اعتماد الزيارة'); render();
+    if (global.Cloud && Cloud.enabled()) {
+      cloudPush(Cloud.reviewVisit(v.id, 'approved', null, user.id));
+      Cloud.logAudit('اعتماد زيارة', 'زيارة', v.id, (M.account(v.accountId) || {}).name || '');
+    }
   }
 
   function rejectSheet(id) {
@@ -304,6 +358,10 @@
     v.approvedBy = user.id; v.approvedAt = new Date().toISOString();
     S.log(user.id, 'رفض زيارة', 'زيارة', v.id, reason);
     S.save(); UI.closeSheet(); UI.toast('تم رفض الزيارة'); render();
+    if (global.Cloud && Cloud.enabled()) {
+      cloudPush(Cloud.reviewVisit(v.id, 'rejected', reason, user.id));
+      Cloud.logAudit('رفض زيارة', 'زيارة', v.id, reason);
+    }
   });
 
   function bulkApprove(user) {
@@ -323,6 +381,10 @@
     pend.forEach(function (v) { v.status = 'approved'; v.approvedBy = user.id; v.approvedAt = new Date().toISOString(); });
     S.log(user.id, 'اعتماد جماعي', 'زيارة', '', pend.length + ' زيارة');
     S.save(); UI.closeSheet(); UI.toast('تم اعتماد ' + pend.length + ' زيارة'); render();
+    if (global.Cloud && Cloud.enabled()) {
+      pend.forEach(function (v) { Cloud.reviewVisit(v.id, 'approved', null, user.id); });
+      Cloud.logAudit('اعتماد جماعي', 'زيارة', '', pend.length + ' زيارة');
+    }
   });
 
   /* ---------- المستخدمون والأهداف ---------- */
@@ -346,6 +408,10 @@
     }
     S.log(admin.id, id ? 'تعديل مستخدم' : 'إضافة مستخدم', 'مستخدم', id || '', name);
     S.save(); UI.closeSheet(); UI.toast('تم الحفظ'); render();
+    if (global.Cloud && Cloud.enabled()) {
+      var saved = S.db.users.filter(function (x) { return x.name === name; })[0];
+      if (saved) cloudPush(Cloud.upsertUser(saved));
+    }
   }
 
   function saveTargets(admin, repId) {
@@ -355,6 +421,9 @@
     });
     S.log(admin.id, 'تعديل أهداف', 'هدف', repId, '');
     S.save(); UI.closeSheet(); UI.toast('تم حفظ الأهداف'); render();
+    if (global.Cloud && Cloud.enabled()) {
+      cloudPush(Cloud.saveTargets(repId, S.db.targets.filter(function (t) { return t.repId === repId && t.cycleId === S.db.cycle.id; })));
+    }
   }
 
   function saveSettings() {
@@ -362,6 +431,7 @@
     S.db.settings.minDailyVisits = +document.getElementById('set-min').value || 6;
     S.db.settings.lateStart = document.getElementById('set-late').value || '11:00';
     S.save(); UI.toast('تم حفظ الإعدادات'); render();
+    if (global.Cloud && Cloud.enabled()) cloudPush(Cloud.saveSettings(S.db.settings));
   }
 
   /* ---------- التصدير ---------- */
@@ -492,7 +562,6 @@
   });
   window.addEventListener('hashchange', render);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
-  render();
   updateOfflineUI();
   global.RC.render = render;
   global.RC.updateOfflineUI = updateOfflineUI;

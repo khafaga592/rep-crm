@@ -413,6 +413,7 @@
       return this.db;
     },
     reset: function () { localStorage.removeItem(KEY); this.db = build(); this.save(); return this.db; },
+    replaceDb: function (db) { this.db = db; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} return this.db; },
     session: function () { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } },
     login: function (userId) { localStorage.setItem(SESSION_KEY, JSON.stringify({ userId: userId, at: new Date().toISOString() })); },
     logout: function () { localStorage.removeItem(SESSION_KEY); },
