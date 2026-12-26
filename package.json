@@ -1,0 +1,14 @@
+{
+  "name": "rep-crm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ريب كوتش — نظام متابعة الزيارات الميدانية (PWA عربي)",
+  "scripts": {
+    "users": "node scripts/create-users.mjs db/users.csv",
+    "users:invite": "node scripts/create-users.mjs db/users.csv --invite",
+    "import": "node scripts/csv-to-sql.mjs",
+    "verify": "node scripts/verify-cloud.mjs",
+    "serve": "python3 -m http.server 8080"
+  }
+}

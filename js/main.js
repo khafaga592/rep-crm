@@ -554,7 +554,19 @@
   window.addEventListener('offline', function () { updateOfflineUI(); UI.toast('النت قطع — التطبيق شغال أوفلاين'); });
 
   /* ---------- تشغيل ---------- */
-  if (global.Cloud && Cloud.enabled()) {
+  var cfgMode = (global.RC_CONFIG || {}).mode;
+  if (cfgMode === 'cloud' && !Cloud.enabled()) {
+    app.innerHTML = '<div class="login-wrap"><div class="login"><div class="card">' +
+      '<h2 style="margin-bottom:8px">الاتصال السحابي مش مضبوط</h2>' +
+      '<p class="small muted" style="margin-bottom:10px">الملف <b>js/config.js</b> مضبوط على <code>cloud</code> لكن الرابط أو المفتاح العام ناقص. ' +
+      'الخطوات في <b>SETUP.md</b> (خطوة 6).</p>' +
+      '<button class="btn primary wide" data-action="use-local">افتح الوضع التجريبي مؤقتًا</button></div></div></div>';
+    decorate();
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-action="use-local"]')) return;
+      global.RC_CONFIG.mode = 'local'; S.load(); render();
+    });
+  } else if (global.Cloud && Cloud.enabled()) {
     S.load();              /* كاش محلي يشتغل لو النت قطع */
     cloudBoot();
   } else {
