@@ -89,8 +89,8 @@
         timerHandle = setInterval(function () {
           var el = document.getElementById('visit-timer');
           if (!el) { clearInterval(timerHandle); return; }
-          var mins = U.minutesBetween(act.startAt, new Date().toISOString());
-          el.textContent = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+          var secs = Math.max(0, Math.floor((Date.now() - new Date(act.startAt).getTime()) / 1000));
+          el.textContent = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
         }, 1000);
       }
     }
@@ -257,7 +257,7 @@
       visitType: 'single', productIds: draft.prods.slice(), samples: draft.samples,
       notes: notes, nextGoal: goal, status: 'pending',
       approvedBy: null, approvedAt: null, rejectReason: null,
-      fakeApp: null, fakeScore: 0, source: 'mobile', synced: navigator.onLine, createdAt: act.startAt,
+      fakeApp: null, fakeScore: 0, source: 'mobile', synced: navigator.onLine, queued: !navigator.onLine, createdAt: act.startAt,
       geoFallback: !act.geoOk
     };
     S.db.visits.push(v);
@@ -267,7 +267,7 @@
     S.save();
     RC.visitDraft.clearActive();
     draft = { prods: [], samples: {}, doc: null };
-    UI.toast('تم حفظ الزيارة — في انتظار موافقة المدير');
+    UI.toast(navigator.onLine ? 'تم حفظ الزيارة — في انتظار موافقة المدير' : 'النت مقطوع — الزيارة محفوظة على الجهاز وهتترفع أول ما يرجع');
     go('#/visits');
     render();
   }
@@ -447,6 +447,32 @@
     UI.toast('تم التصدير');
   }
 
+  /* ---------- أوفلاين: طابور الإرسال ---------- */
+  function updateOfflineUI() {
+    var b = document.getElementById('offline-banner');
+    var queued = S.db.visits.filter(function (v) { return v.queued; }).length;
+    if (b) {
+      if (!navigator.onLine) {
+        b.style.display = '';
+        b.innerHTML = '<b>أوفلاين.</b> الزيارات بتتحفظ على الجهاز' + (queued ? ' — فيه ' + queued + ' زيارة في طابور الإرسال' : '') + ' وهتترفع أول ما النت يرجع.';
+      } else if (queued) {
+        b.style.display = '';
+        b.className = 'note info no-print';
+        b.innerHTML = 'فيه <b>' + queued + '</b> زيارة محفوظة محليًا — جاري رفعها…';
+      } else { b.style.display = 'none'; }
+    }
+  }
+  function flushQueue() {
+    var q = S.db.visits.filter(function (v) { return v.queued; });
+    if (!q.length) return;
+    q.forEach(function (v) { v.queued = false; v.synced = true; });
+    S.save();
+    UI.toast('تم رفع ' + q.length + ' زيارة من طابور الأوفلاين');
+    render();
+  }
+  window.addEventListener('online', function () { updateOfflineUI(); setTimeout(flushQueue, 1200); });
+  window.addEventListener('offline', function () { updateOfflineUI(); UI.toast('النت قطع — التطبيق شغال أوفلاين'); });
+
   /* ---------- تشغيل ---------- */
   S.load();
   document.addEventListener('keydown', function (ev) {
@@ -457,6 +483,8 @@
   window.addEventListener('hashchange', render);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   render();
+  updateOfflineUI();
   global.RC.render = render;
+  global.RC.updateOfflineUI = updateOfflineUI;
   global.RC.go = go;
 })(window);

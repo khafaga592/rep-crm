@@ -147,11 +147,12 @@
 
   function runningVisit(user, act) {
     var acc = M.account(act.accountId);
-    var elapsed = U.minutesBetween(act.startAt, new Date().toISOString());
+    var elapsedSec = Math.max(0, Math.floor((Date.now() - new Date(act.startAt).getTime()) / 1000));
+    var elapsed = Math.floor(elapsedSec / 60);
     return '<div class="page-head"><div class="t"><h1>زيارة جارية</h1><p>' + UI.esc(acc.name) + '</p></div></div>' +
       '<div class="card accent" style="text-align:center">' +
       '<div class="pill ok" style="margin-bottom:8px"><span class="dot ok pulse"></span> الزيارة بدأت</div>' +
-      '<div class="timer" id="visit-timer">' + String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0') + '</div>' +
+      '<div class="timer" id="visit-timer" data-start="' + act.startAt + '">' + String(elapsed).padStart(2, '0') + ':' + String(elapsedSec % 60).padStart(2, '0') + '</div>' +
       '<div class="small muted">بدأت ' + U.hhmm(act.startAt) + '</div>' +
       '<div class="hr"></div>' +
       '<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">' +
@@ -198,7 +199,7 @@
       return '<tr class="click" data-action="visit-sheet" data-id="' + v.id + '">' +
         '<td class="mono small">' + U.fmtDateShort(v.startAt) + '<br><span class="muted">' + U.hhmm(v.startAt) + '</span></td>' +
         '<td><b class="small">' + UI.esc(acc.name) + '</b><br><span class="xs muted">' + UI.esc(rep.name) + ' · ' + U.minutesBetween(v.startAt, v.endAt) + ' د</span></td>' +
-        '<td>' + UI.statusPill(v.status) + '</td></tr>';
+        '<td>' + UI.statusPill(v.status) + (v.queued ? ' <span class="pill warn">في الانتظار</span>' : '') + '</td></tr>';
     }).join('');
     return '<div class="page-head"><div class="t"><h1>الزيارات</h1><p>' + all.length + ' زيارة مسجلة</p></div>' +
       '<button class="btn sm" data-action="export-visits">تصدير Excel</button></div>' +

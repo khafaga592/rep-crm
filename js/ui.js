@@ -82,7 +82,7 @@
       '<div class="who"><div><b>' + esc(user.name) + '</b><br><span>' + esc(RC.ROLES[user.role].label) + (user.areaId && RC.M.area(user.areaId) ? ' · ' + esc(RC.M.area(user.areaId).name) : '') + '</span></div>' +
       '<button class="avatar" data-action="menu" title="القائمة">' + esc(initials(user.name)) + '</button></div>' +
       '</header>' +
-      '<main class="main" id="main">' + content + '</main>' +
+      '<main class="main" id="main"><div id="offline-banner" class="note bad no-print" style="display:none;margin-bottom:10px"></div>' + content + '</main>' +
       (user.role === 'rep' ? '<a class="visit-fab" href="#/visit/new">＋ زيارة</a>' : '') +
       '<nav class="bottomnav no-print">' + navHtml + '</nav>' +
       '</div>';
