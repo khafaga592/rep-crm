@@ -17,7 +17,7 @@
   pages.team = function (ctx) {
     var user = ctx.user;
     var reps = repsOf(user);
-    var date = ctx.query.date || U.ymd(new Date());
+    var date = ctx.query.date || S.db.demoThrough;
     var summary = M.teamSummary(reps.map(function (r) { return r.id; }), date);
     var totalPlan = summary.reduce(function (s, x) { return s + x.plan; }, 0);
     var totalDone = summary.reduce(function (s, x) { return s + x.done; }, 0);
