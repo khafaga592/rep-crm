@@ -4,3 +4,6 @@ db/users.local.csv
 *.local.csv
 .env
 node_modules/
+
+# مخرجات الاستيراد تحتوي بيانات عملاء حقيقية — لا تُرفع
+db/import/
