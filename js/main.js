@@ -51,9 +51,9 @@
   /* ---------- رسم ---------- */
   function render() {
     var s = S.session();
-    if (!s) { app.innerHTML = P.login(); bindLoginSearch(); return; }
+    if (!s) { app.innerHTML = P.login(); bindLoginSearch(); decorate(); return; }
     var user = M.user(s.userId);
-    if (!user) { S.logout(); app.innerHTML = P.login(); return; }
+    if (!user) { S.logout(); app.innerHTML = P.login(); decorate(); return; }
     var r = parseHash();
     var res = resolve(r.path, user);
     if (user.role === 'rep' && ['/team', '/map', '/exceptions', '/approvals', '/settings', '/audit'].indexOf(r.path) >= 0) {
@@ -69,7 +69,7 @@
     afterRender(user, r);
   }
 
-  function afterRender(user, r) {
+  function decorate() {
     /* اجعل أي عنصر قابل للنقر متاحًا للكيبورد وقارئ الشاشة */
     document.querySelectorAll('[data-action]').forEach(function (el) {
       if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) {
@@ -77,6 +77,10 @@
         if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
       }
     });
+  }
+
+  function afterRender(user, r) {
+    decorate();
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
     var t = document.getElementById('visit-timer');
     if (t) {
