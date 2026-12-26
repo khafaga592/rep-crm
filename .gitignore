@@ -1,0 +1,6 @@
+# بيانات دخول حقيقية — لا تُرفع
+credentials.csv
+db/users.local.csv
+*.local.csv
+.env
+node_modules/
