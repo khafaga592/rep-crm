@@ -70,6 +70,13 @@
   }
 
   function afterRender(user, r) {
+    /* اجعل أي عنصر قابل للنقر متاحًا للكيبورد وقارئ الشاشة */
+    document.querySelectorAll('[data-action]').forEach(function (el) {
+      if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) {
+        el.setAttribute('role', 'button');
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+      }
+    });
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
     var t = document.getElementById('visit-timer');
     if (t) {
@@ -438,6 +445,11 @@
 
   /* ---------- تشغيل ---------- */
   S.load();
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter') return;
+    var el = ev.target.closest && ev.target.closest('[data-action]');
+    if (el && el.tagName !== 'BUTTON' && el.tagName !== 'A') { ev.preventDefault(); el.click(); }
+  });
   window.addEventListener('hashchange', render);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   render();
