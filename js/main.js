@@ -29,8 +29,8 @@
 
   function resolve(path, user) {
     var m;
-    if (path === '/today' || path === '/') return { fn: P.today, key: '/today' };
-    if (path === '/visit/new') return { fn: P.visitStart, key: '/visit/new' };
+    if (path === '/today' || path === '/') return user.role === 'rep' ? { fn: P.today, key: '/today' } : { fn: P.team, key: '/team' };
+    if (path === '/visit/new') return user.role === 'rep' ? { fn: P.visitStart, key: '/visit/new' } : { fn: P.team, key: '/team' };
     if (path === '/visit/start') return { fn: P.visitStart, key: '/visit/new' };
     if (path === '/visit/end') return { fn: P.visitEnd, key: '/visit/new' };
     if (path === '/visits') return { fn: P.visits, key: '/visits' };
