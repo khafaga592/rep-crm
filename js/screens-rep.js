@@ -272,6 +272,10 @@
       '<div class="k">تاريخ التعيين</div><div class="v">' + UI.esc(u.joinedAt) + '</div>' +
       '</div></div>' +
       '<div class="card"><h3 style="margin-bottom:8px">آخر ١٤ يوم</h3>' + UI.columnsChart(M.visitsPerDay(u.id, 14), { target: 6 }) + '</div>' +
+      '<div class="card" id="install-card"><h3 style="margin-bottom:6px">ثبّت التطبيق على الموبايل</h3>' +
+      '<p class="small muted" style="margin-bottom:8px">يفتح من الشاشة الرئيسية زي أي تطبيق، ويشتغل بدون إنترنت.</p>' +
+      '<button class="btn primary wide" data-action="install-app">تثبيت التطبيق</button>' +
+      '<p class="xs muted" style="margin-top:8px">على آيفون: من سفاري اضغط زر المشاركة ← «إضافة إلى الشاشة الرئيسية».</p></div>' +
       '<div class="card"><button class="btn wide" data-action="reset-demo">إعادة تعيين البيانات التجريبية</button>' +
       '<p class="xs muted" style="margin-top:8px">ده بيمسح أي زيارات سجلتها ويرجّع البيانات التجريبية الأصلية.</p></div>';
   };

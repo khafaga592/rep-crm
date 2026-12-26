@@ -447,6 +447,16 @@
     UI.toast('تم التصدير');
   }
 
+  /* ---------- تثبيت التطبيق (PWA) ---------- */
+  var installEvent = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvent = e; });
+  document.addEventListener('click', function (ev) {
+    if (!ev.target.closest('[data-action="install-app"]')) return;
+    if (!installEvent) { UI.toast('من قائمة المتصفح اختار «إضافة إلى الشاشة الرئيسية»'); return; }
+    installEvent.prompt();
+    installEvent = null;
+  });
+
   /* ---------- أوفلاين: طابور الإرسال ---------- */
   function updateOfflineUI() {
     var b = document.getElementById('offline-banner');

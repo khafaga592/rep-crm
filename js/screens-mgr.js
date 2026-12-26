@@ -172,7 +172,7 @@
     return '<div class="page-head"><div class="t"><h1>' + UI.esc(rep.name) + '</h1><p>' + RC.ROLES[rep.role].label + ' · ' + UI.esc(M.area(rep.areaId).name) + ' · تابع لـ ' + UI.esc(mgr ? mgr.name : '—') + '</p></div>' +
       '<button class="btn sm" data-action="export-rep" data-id="' + id + '">تصدير</button></div>' +
       '<div class="grid g4" style="margin-bottom:12px">' +
-      UI.stat('تغطية الدورة', cov.pct + '٪', cov.coveredAccounts + ' من ' + cov.dueAccounts) +
+      UI.stat('تغطية الدورة', cov.pct + '٪', cov.got + ' من ' + cov.need + ' زيارة مستحقة') +
       UI.stat('التزام بالخطة', adh.pct + '٪', adh.done + ' من ' + adh.total) +
       UI.stat('زيارات/يوم عمل', (workingDays ? (cycleVisits.length / workingDays).toFixed(1) : 0), cycleVisits.length + ' زيارة في الدورة') +
       UI.stat('مبيعات/هدف', st.pct + '٪', UI.money(st.sold)) +
