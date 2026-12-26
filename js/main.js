@@ -554,7 +554,13 @@
   window.addEventListener('offline', function () { updateOfflineUI(); UI.toast('النت قطع — التطبيق شغال أوفلاين'); });
 
   /* ---------- تشغيل ---------- */
-  S.load();
+  if (global.Cloud && Cloud.enabled()) {
+    S.load();              /* كاش محلي يشتغل لو النت قطع */
+    cloudBoot();
+  } else {
+    S.load();
+    render();
+  }
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter') return;
     var el = ev.target.closest && ev.target.closest('[data-action]');
