@@ -91,9 +91,14 @@ for (const u of users) {
   }
 }
 
-// 2) المناطق
+// 2) المناطق — تُنشأ لو مش موجودة (أسماء Live Rep إنجليزية)
+const wantedAreas = [...new Set(users.map(u => (u.area || '').trim()).filter(Boolean))];
+await api('/rest/v1/areas?on_conflict=name', {
+  method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' },
+  body: JSON.stringify(wantedAreas.map(name => ({ name })))
+});
 const areas = await api('/rest/v1/areas?select=id,name');
-const areaId = name => (areas.find(a => a.name === name) || {}).id || null;
+const areaId = name => (areas.find(a => a.name === (name || '').trim()) || {}).id || null;
 
 // 3) الملفات الشخصية (مرحلتين: بدون مدير، ثم بالمدير)
 for (const u of users) {

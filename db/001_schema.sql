@@ -79,7 +79,7 @@ create table if not exists accounts (
 );
 create index if not exists accounts_area_idx on accounts(area_id);
 create index if not exists accounts_type_idx on accounts(type);
-create unique index if not exists accounts_external_code_idx on accounts(external_code) where external_code is not null;
+create unique index if not exists accounts_external_code_idx on accounts(external_code);
 
 create table if not exists account_lines (
   account_id uuid not null references accounts(id) on delete cascade,

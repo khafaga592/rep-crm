@@ -113,7 +113,7 @@ sql.push('create temp table _own (code text, rep text) on commit drop;');
 sql.push('insert into _own select * from json_to_recordset($json$' + JSON.stringify(ownerList) + '$json$::json) as x(code text, rep text);');
 sql.push('');
 sql.push('-- 1) الخطوط');
-sql.push(`insert into lines (name) select distinct unnest(array[${[...lines].map(q).join(',')}]) as name where not exists (select 1 from lines l where l.name = name);`);
+sql.push(`insert into lines (name) select v from unnest(array[${[...lines].map(q).join(',')}]) as v where not exists (select 1 from lines l where l.name = v);`);
 sql.push('');
 sql.push('-- 2) المناطق (اختياري: من منطقة المندوب)');
 sql.push(`insert into areas (name) select distinct a.area from _acc a where a.area is not null and not exists (select 1 from areas ar where ar.name = a.area);`);
