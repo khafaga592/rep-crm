@@ -61,7 +61,7 @@
   function navFor(user) {
     if (user.role === 'rep') return NAV.rep;
     if (user.role === 'supervisor') return NAV.sup;
-    return NAV.admin;
+    return NAV.admin;   /* manager / admin / viewer */
   }
 
   function layout(user, activeHref, content, opts) {
@@ -134,7 +134,8 @@
   function mapSvg(points, opts) {
     opts = opts || {};
     var pad = 18, W = 640, H = 380;
-    if (!points.length) return '<div class="empty">لا توجد نقاط</div>';
+    points = points.filter(function (p) { return typeof p.lat === 'number' && typeof p.lng === 'number' && isFinite(p.lat) && isFinite(p.lng); });
+    if (!points.length) return '<div class="empty">لا توجد إحداثيات للحسابات بعد — الخريطة محتاجة خط العرض والطول لكل حساب.</div>';
     var lats = points.map(function (p) { return p.lat; }), lngs = points.map(function (p) { return p.lng; });
     var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
     var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);

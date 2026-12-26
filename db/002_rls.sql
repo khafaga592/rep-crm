@@ -23,12 +23,19 @@ as $$
   select id from t
 $$;
 
+-- viewer = دور قراءة فقط (تسويق/منتج): يقرأ كل الشركة ولا يكتب شيئًا
+create or replace function public.is_viewer()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select coalesce(my_role() = 'viewer', false) $$;
+
 create or replace function public.can_view_user(target uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select auth.uid() is not null and (
     target = auth.uid()
+    or is_viewer()
     or target in (select subtree_ids(auth.uid()))
   )
 $$;
@@ -120,7 +127,7 @@ create policy settings_write on settings for update to authenticated using (is_m
 drop policy if exists accounts_read on accounts;
 create policy accounts_read on accounts for select to authenticated
   using (
-    is_staff()
+    is_staff() or is_viewer()
     or exists (select 1 from account_owners ao where ao.account_id = accounts.id and ao.profile_id = auth.uid())
   );
 
@@ -137,7 +144,7 @@ create policy account_lines_write on account_lines for all to authenticated
 
 drop policy if exists account_owners_read on account_owners;
 create policy account_owners_read on account_owners for select to authenticated
-  using (profile_id = auth.uid() or is_staff());
+  using (profile_id = auth.uid() or is_staff() or is_viewer());
 drop policy if exists account_owners_write on account_owners;
 create policy account_owners_write on account_owners for all to authenticated
   using (is_manager_plus()) with check (is_manager_plus());
@@ -220,7 +227,7 @@ create policy audit_insert on audit_log for insert to authenticated
 
 drop policy if exists audit_read on audit_log;
 create policy audit_read on audit_log for select to authenticated
-  using (actor_id = auth.uid() or is_staff());
+  using (actor_id = auth.uid() or is_staff() or is_viewer());
 
 -- لا يوجد policy للتعديل/الحذف: السجل غير قابل للتغيير من التطبيق.
 

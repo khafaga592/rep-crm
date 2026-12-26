@@ -5,7 +5,7 @@
 create extension if not exists "pgcrypto";
 
 -- ---------- الأنواع ----------
-do $$ begin create type user_role as enum ('admin','manager','supervisor','rep'); exception when duplicate_object then null; end $$;
+do $$ begin create type user_role as enum ('admin','manager','supervisor','rep','viewer'); exception when duplicate_object then null; end $$;
 do $$ begin create type account_type as enum ('PM','PH','AM'); exception when duplicate_object then null; end $$;
 do $$ begin create type account_class as enum ('A+','A','B','C'); exception when duplicate_object then null; end $$;
 do $$ begin create type visit_status as enum ('pending','approved','rejected'); exception when duplicate_object then null; end $$;

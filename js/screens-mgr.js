@@ -59,7 +59,9 @@
       var area = M.area(r.areaId);
       var st = M.online(r.id);
       var col = st.state === 'online' ? '#15803d' : (st.state === 'recent' ? '#f59e0b' : '#b91c1c');
-      return { lat: acc ? acc.lat : area.lat, lng: acc ? acc.lng : area.lng, label: r.name.split(' ')[0], color: col, kind: 'rep', rep: r, st: st, acc: acc, lv: lv };
+      var lat = (acc && acc.lat) || (area && area.lat) || null;
+      var lng = (acc && acc.lng) || (area && area.lng) || null;
+      return { lat: lat, lng: lng, label: r.name.split(' ')[0], color: col, kind: 'rep', rep: r, st: st, acc: acc, lv: lv };
     });
     var counts = { online: 0, recent: 0, off: 0 };
     points.forEach(function (p) { if (p.st.state === 'online') counts.online++; else if (p.st.state === 'recent') counts.recent++; else counts.off++; });

@@ -74,7 +74,8 @@
     admin: { label: 'مدير عام', short: 'إدارة', level: 4 },
     manager: { label: 'مدير قطاع', short: 'قطاع', level: 3 },
     supervisor: { label: 'مدير منطقة', short: 'منطقة', level: 2 },
-    rep: { label: 'مندوب', short: 'مندوب', level: 1 }
+    rep: { label: 'مندوب', short: 'مندوب', level: 1 },
+    viewer: { label: 'قراءة فقط', short: 'قراءة', level: 0 }
   };
 
   var AREAS = [
