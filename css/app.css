@@ -171,6 +171,7 @@ table.tbl tr.click:hover{background:#f8fafc}
   opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:80}
 .toast.show{opacity:1;transform:none}
 .sheet-wrap{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center}
+.sheet-wrap[hidden]{display:none}
 .sheet-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.45)}
 .sheet{position:relative;background:#fff;width:100%;max-width:620px;max-height:88vh;overflow:auto;
   border-radius:20px 20px 0 0;padding:14px 16px calc(20px + env(safe-area-inset-bottom));animation:up .18s ease}
