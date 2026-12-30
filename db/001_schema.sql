@@ -22,6 +22,8 @@ create table if not exists areas (
   created_at timestamptz not null default now()
 );
 
+create unique index if not exists areas_name_idx on areas(name);
+
 create table if not exists lines (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
@@ -261,3 +263,13 @@ begin new.updated_at = now(); return new; end $$;
 
 drop trigger if exists accounts_touch on accounts;
 create trigger accounts_touch before update on accounts for each row execute function touch_updated_at();
+
+-- ---------- الصلاحيات على مستوى الجداول ----------
+-- RLS هي اللي بتحكم الصفوف؛ الدي جرانتس دي بس بتسمح للأدوار توصل للجداول.
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;

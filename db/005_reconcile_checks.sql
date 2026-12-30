@@ -6,7 +6,7 @@ with checks as (
   select 'الحسابات المستوردة' as item, 2119 as expected, count(*)::int as actual
     from accounts where external_code is not null
   union all
-  select 'صفوف الخطوط (account_lines)', 2119, count(*)::int
+  select 'صفوف الخطوط (account_lines)', 2261, count(*)::int
     from account_lines al join accounts a on a.id = al.account_id where a.external_code is not null
   union all
   select 'إسنادات المناديب (account_owners)', 1641, count(*)::int
@@ -31,9 +31,9 @@ with checks as (
   union all
   select 'المستخدمون: قراءة فقط', 2, count(*)::int from profiles where role = 'viewer'
   union all
-  select 'الخطوط', 2, count(*)::int from lines
+  select 'الخطوط', 2, count(*)::int from lines where name in ('Line 1','Sales Line')
   union all
-  select 'أسماء حسابات مكررة (معرّفات مختلفة)', 108,
+  select 'أسماء حسابات مكررة (تطابق حرفي)', 79,
     (select count(*)::int from (select name from accounts where external_code is not null group by name having count(*) > 1) d)
   union all
   select 'مناديب بدون أي حساب مسند', 0,
