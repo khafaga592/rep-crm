@@ -196,7 +196,11 @@
 
   /* ---------- تغيير كلمة السر المؤقتة ---------- */
   function changePassword(newPass) {
-    return client.auth.updateUser({ password: newPass }).then(function (r) {
+    /* نتأكد إن الجلسة اتحمّلت من التخزين قبل التحديث، وإلا بيرجع Auth session missing */
+    return client.auth.getSession().then(function (s) {
+      if (!s.data || !s.data.session) throw new Error('الجلسة انتهت — سجّل الدخول تاني');
+      return client.auth.updateUser({ password: newPass });
+    }).then(function (r) {
       if (r.error) throw new Error(r.error.message);
       return client.rpc('complete_password_change').then(function (r2) {
         if (r2.error) throw new Error(r2.error.message);
