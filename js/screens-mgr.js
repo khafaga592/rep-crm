@@ -118,6 +118,12 @@
   /* ---------------- ٤) صندوق الموافقات ---------------- */
   pages.approvals = function (ctx) {
     var user = ctx.user, reps = repsOf(user);
+    if (user.mustChangePassword) {
+      return '<div class="page-head"><div class="t"><h1>صندوق الموافقات</h1></div></div>' +
+        '<div class="card"><div class="note bad"><b>مقفول مؤقتًا.</b> لازم تغيّر كلمة السر المؤقتة الأول قبل ما تقدر تعتمد أو ترفض أي زيارة. ' +
+        'ده إجراء أمان على مستوى قاعدة البيانات نفسها، مش في الواجهة بس.</div>' +
+        '<button class="btn primary wide" style="margin-top:10px" data-action="force-change">تغيير كلمة السر الآن</button></div>';
+    }
     var pend = M.pending(reps.map(function (r) { return r.id; }));
     var cards = pend.slice(0, 40).map(function (v) {
       var acc = M.account(v.accountId), rep = M.user(v.repId);

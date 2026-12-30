@@ -8,7 +8,7 @@
   var selectedLogin = null;
   var draft = { prods: [], samples: {}, doc: null };
   var timerHandle = null;
-  var cloudReady = false, cloudErr = '';
+  var cloudReady = false, cloudErr = '', needPassword = false;
 
   /* ---------- المسار ---------- */
   function parseHash() {
@@ -53,6 +53,12 @@
   function render() {
     if (global.Cloud && Cloud.enabled() && !cloudReady) {
       app.innerHTML = Cloud.loginPage(cloudErr);
+      decorate();
+      return;
+    }
+    if (global.Cloud && Cloud.enabled() && needPassword) {
+      var me = S.session() ? M.user(S.session().userId) : null;
+      app.innerHTML = Cloud.passwordPage(me, cloudErr);
       decorate();
       return;
     }
@@ -160,6 +166,22 @@
       case 'logout':
         if (global.Cloud && Cloud.enabled()) { Cloud.signOut().then(function () { cloudReady = false; S.logout(); UI.closeSheet(); render(); }); break; }
         S.logout(); UI.closeSheet(); selectedLogin = null; go('#/today'); render(); break;
+      case 'force-change': needPassword = true; render(); break;
+      case 'save-password': {
+        var p1 = (document.getElementById('np1') || {}).value || '';
+        var p2 = (document.getElementById('np2') || {}).value || '';
+        if (p1.length < 10) { cloudErr = 'كلمة السر لازم 10 أحرف على الأقل'; render(); break; }
+        if (p1 !== p2) { cloudErr = 'كلمتا السر مش متطابقتين'; render(); break; }
+        var btnP = el; btnP.disabled = true; btnP.textContent = 'جاري الحفظ…';
+        Cloud.changePassword(p1).then(function () {
+          cloudErr = ''; needPassword = false;
+          return Cloud.hydrate().then(function (db) {
+            S.replaceDb(db); cloudReady = true; render();
+            UI.toast('تم تغيير كلمة السر — أهلًا بيك');
+          });
+        }).catch(function (e) { cloudErr = 'تعذّر تغيير كلمة السر: ' + e.message; render(); });
+        break;
+      }
       case 'cloud-login': {
         var em = (document.getElementById('cl-email') || {}).value;
         var pw = (document.getElementById('cl-pass') || {}).value;
@@ -168,8 +190,11 @@
         Cloud.signIn(em, pw).then(function (res) {
           if (res.error) throw new Error(res.error.message);
           return Cloud.hydrate().then(function (db) {
-            S.replaceDb(db); S.login(res.data.user.id); cloudReady = true; cloudErr = ''; render();
-            UI.toast('أهلًا');
+            S.replaceDb(db); S.login(res.data.user.id); cloudReady = true; cloudErr = '';
+            var me = db.users.filter(function (u) { return u.id === res.data.user.id; })[0];
+            needPassword = !!(me && me.mustChangePassword);
+            render();
+            if (!needPassword) UI.toast('أهلًا');
           });
         }).catch(function (e) { cloudErr = 'تعذّر الدخول: ' + e.message; render(); });
         break;
@@ -234,6 +259,8 @@
           S.replaceDb(db);
           S.login(sess.user.id);
           cloudReady = true;
+          var me = db.users.filter(function (u) { return u.id === sess.user.id; })[0];
+          needPassword = !!(me && me.mustChangePassword);
           render();
         });
       })

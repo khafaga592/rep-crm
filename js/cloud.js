@@ -94,7 +94,8 @@
           return {
             id: u.id, name: u.full_name, role: u.role, managerId: u.manager_id,
             areaId: u.area_id, lineIds: lineOf[u.id] || [], phone: u.phone, email: u.email,
-            active: u.active, joinedAt: u.joined_at
+            active: u.active, joinedAt: u.joined_at,
+            mustChangePassword: !!u.must_change_password
           };
         }),
         accounts: accounts.map(function (a) {
@@ -193,6 +194,32 @@
     });
   }
 
+  /* ---------- تغيير كلمة السر المؤقتة ---------- */
+  function changePassword(newPass) {
+    return client.auth.updateUser({ password: newPass }).then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      return client.rpc('complete_password_change').then(function (r2) {
+        if (r2.error) throw new Error(r2.error.message);
+      });
+    });
+  }
+
+  function passwordPage(user, err) {
+    return '<div class="login-wrap"><div class="login"><div class="logo"><div class="mk">RC</div>' +
+      '<div><b>ريب كوتش</b><span>خطوة إلزامية قبل الاستخدام</span></div></div>' +
+      '<div class="card">' +
+      (err ? '<div class="note bad" style="margin-bottom:10px">' + UI.esc(err) + '</div>' : '') +
+      '<h2 style="margin-bottom:6px">غيّر كلمة السر المؤقتة</h2>' +
+      '<p class="small muted" style="margin-bottom:12px">أهلًا ' + UI.esc(user ? user.name : '') + '. كلمة السر اللي استلمتها مؤقتة — لازم تغيّرها قبل ما تدخل. ' +
+      'الحساب الإداري أو المدير ما يقدرش يعتمد أي زيارة قبل التغيير.</p>' +
+      '<div class="field"><label>كلمة السر الجديدة</label><input class="input" id="np1" type="password" autocomplete="new-password" dir="ltr" placeholder="10 أحرف على الأقل"></div>' +
+      '<div class="field"><label>تأكيد كلمة السر</label><input class="input" id="np2" type="password" autocomplete="new-password" dir="ltr"></div>' +
+      '<button class="btn primary wide" data-action="save-password">حفظ ومتابعة</button>' +
+      '<button class="btn ghost wide" style="margin-top:8px" data-action="logout">خروج</button>' +
+      '<p class="xs muted" style="margin-top:10px">متحطّش كلمة السر المؤقتة في أي مكان بعد كده، ولا تبعتها لأي حد.</p>' +
+      '</div></div></div>';
+  }
+
   /* ---------- شاشة الدخول السحابية ---------- */
   function loginPage(err) {
     return '<div class="login-wrap"><div class="login"><div class="logo"><div class="mk">RC</div>' +
@@ -209,7 +236,7 @@
 
   global.Cloud = {
     enabled: enabled, init: init, session: session, signIn: signIn, signOut: signOut,
-    hydrate: hydrate, pushVisit: pushVisit, reviewVisit: reviewVisit, markPlanDone: markPlanDone,
+    hydrate: hydrate, pushVisit: pushVisit, changePassword: changePassword, passwordPage: passwordPage, reviewVisit: reviewVisit, markPlanDone: markPlanDone,
     upsertUser: upsertUser, saveTargets: saveTargets, saveSettings: saveSettings, logAudit: logAudit,
     loginPage: loginPage,
     get client() { return client; }
