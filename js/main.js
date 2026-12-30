@@ -548,10 +548,22 @@
   function flushQueue() {
     var q = S.db.visits.filter(function (v) { return v.queued; });
     if (!q.length) return;
-    q.forEach(function (v) { v.queued = false; v.synced = true; });
-    S.save();
-    UI.toast('تم رفع ' + q.length + ' زيارة من طابور الأوفلاين');
-    render();
+    if (!(global.Cloud && Cloud.enabled())) {
+      q.forEach(function (v) { v.queued = false; v.synced = true; });
+      S.save(); return;
+    }
+    var ok = 0, fail = 0;
+    q.forEach(function (v) {
+      Cloud.pushVisit(v).then(function () {
+        v.queued = false; v.synced = true; ok++; S.save();
+        Cloud.markPlanDone(v.planId);
+      }).catch(function () { fail++; });
+    });
+    setTimeout(function () {
+      S.save();
+      UI.toast('طابور الأوفلاين: اترفع ' + ok + ' زيارة' + (fail ? ' · فشل ' + fail : ''));
+      render();
+    }, 2500);
   }
   window.addEventListener('online', function () { updateOfflineUI(); setTimeout(flushQueue, 1200); });
   window.addEventListener('offline', function () { updateOfflineUI(); UI.toast('النت قطع — التطبيق شغال أوفلاين'); });
