@@ -432,11 +432,12 @@
   var M = {
     db: function () { return Store.db; },
     user: function (id) { return Store.db.users.filter(function (u) { return u.id === id; })[0]; },
-    account: function (id) { return Store.db.accounts.filter(function (a) { return a.id === id; })[0]; },
-    physician: function (id) { return Store.db.physicians.filter(function (p) { return p.id === id; })[0]; },
-    area: function (id) { return Store.db.areas.filter(function (a) { return a.id === id; })[0]; },
-    line: function (id) { return Store.db.lines.filter(function (l) { return l.id === id; })[0]; },
-    product: function (id) { return Store.db.products.filter(function (p) { return p.id === id; })[0]; },
+    /* الحسابات المستوردة من Live Rep ممكن تكون بدون منطقة/خط، فبنرجع بديل آمن بدل ما الشاشة تقع */
+    account: function (id) { return Store.db.accounts.filter(function (a) { return a.id === id; })[0] || { id: id, name: '—', type: 'PM', class: 'B', lineIds: [], freq: {}, ownerIds: [], specialities: [] }; },
+    physician: function (id) { return Store.db.physicians.filter(function (p) { return p.id === id; })[0] || null; },
+    area: function (id) { return Store.db.areas.filter(function (a) { return a.id === id; })[0] || { id: id, name: '—', gov: '' }; },
+    line: function (id) { return Store.db.lines.filter(function (l) { return l.id === id; })[0] || { id: id, name: '—' }; },
+    product: function (id) { return Store.db.products.filter(function (p) { return p.id === id; })[0] || { id: id, name: '—' }; },
 
     subtree: function (userId) {
       var all = Store.db.users, out = [userId];
