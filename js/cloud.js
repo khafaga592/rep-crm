@@ -199,6 +199,13 @@
     /* نتأكد إن الجلسة اتحمّلت من التخزين قبل التحديث، وإلا بيرجع Auth session missing */
     return client.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) throw new Error('الجلسة انتهت — سجّل الدخول تاني');
+      /* نعيد تثبيت الجلسة في العميل قبل التحديث — بعض الحالات الجلسة موجودة في التخزين وليست في الذاكرة */
+      return client.auth.setSession({
+        access_token: s.data.session.access_token,
+        refresh_token: s.data.session.refresh_token
+      });
+    }).then(function (r0) {
+      if (r0 && r0.error) throw new Error(r0.error.message);
       return client.auth.updateUser({ password: newPass });
     }).then(function (r) {
       if (r.error) throw new Error(r.error.message);
