@@ -243,7 +243,10 @@
   function cloudPush(promise, okMsg, failMsg) {
     if (!Cloud.enabled()) return;
     promise.then(function () { if (okMsg) UI.toast(okMsg); })
-      .catch(function (e) { UI.toast((failMsg || 'اتحفظ محليًا') + ' — هيترفع لما النت يرجع'); console.warn(e); });
+      .catch(function (e) {
+        UI.toast((failMsg || 'اتحفظ محليًا') + ' — ' + (e && e.message ? e.message.slice(0, 60) : 'خطأ في الإرسال'));
+        console.warn('cloud write failed', e);
+      });
   }
 
   /* ---------- الزيارة ---------- */
@@ -293,7 +296,7 @@
     var acc = M.account(act.accountId);
     var endAt = new Date().toISOString();
     var v = {
-      id: 'v-' + Date.now().toString(36),
+      id: (global.Cloud && Cloud.enabled() && crypto.randomUUID) ? crypto.randomUUID() : 'v-' + Date.now().toString(36),
       repId: user.id, accountId: act.accountId, physicianId: act.physicianId || null,
       planId: act.planId || null, date: U.ymd(new Date()),
       startAt: act.startAt, endAt: endAt,
