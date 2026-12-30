@@ -179,7 +179,17 @@
             S.replaceDb(db); cloudReady = true; render();
             UI.toast('تم تغيير كلمة السر — أهلًا بيك');
           });
-        }).catch(function (e) { cloudErr = 'تعذّر تغيير كلمة السر: ' + e.message; render(); });
+        }).catch(function (e) {
+          var msg = (e && e.message) || '';
+          if (/session/i.test(msg) || /الجلسة/.test(msg)) {
+            /* الجلسة انتهت أو قديمة: نرجّعه لشاشة الدخول بدل ما يفضل عالق */
+            Cloud.signOut().then(function () {}).catch(function () {});
+            S.logout(); cloudReady = false; needPassword = false;
+            cloudErr = 'انتهت الجلسة — سجّل الدخول تاني بنفس كلمة السر المؤقتة';
+            render(); return;
+          }
+          cloudErr = 'تعذّر تغيير كلمة السر: ' + msg; render();
+        });
         break;
       }
       case 'cloud-login': {
