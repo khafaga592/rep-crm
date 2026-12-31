@@ -169,7 +169,9 @@
     if (!act) return '<div class="card empty">لا توجد زيارة جارية. <a href="#/visit/new">ابدأ زيارة</a></div>';
     var acc = M.account(act.accountId);
     var dur = U.minutesBetween(act.startAt, new Date().toISOString());
-    var prods = S.db.products.filter(function (p) { return user.lineIds.indexOf(p.lineId) >= 0; });
+    var mine = S.db.products.filter(function (p) { return user.lineIds.indexOf(p.lineId) >= 0; });
+    /* لو المستخدم مش مربوط بخط، نعرض كل المنتجات بدل قائمة فاضية */
+    var prods = mine.length ? mine : S.db.products;
     return '<div class="page-head"><div class="t"><h1>إنهاء الزيارة</h1><p>' + UI.esc(acc.name) + ' · ' + dur + ' دقيقة</p></div></div>' +
       '<div class="card tight"><div class="row wrap small"><span class="pill ok">بدأت ' + U.hhmm(act.startAt) + '</span>' +
       '<span class="pill">المدة ' + dur + ' د</span>' +
