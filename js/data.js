@@ -391,7 +391,7 @@
       accountTypes: ACCOUNT_TYPES, classes: CLASSES, specialties: SPECIALTIES,
       rejectReasons: REJECT_REASONS, notePool: NOTE_POOL, goalPool: GOAL_POOL,
       users: users, accounts: accounts, physicians: physicians,
-      plan: plan, visits: visits, targets: targets, sales: sales, activities: activities, audit: audit
+      plan: plan, visits: visits, targets: targets, sales: sales, activities: activities, audit: audit, planSubmissions: []
     };
   }
   function ym(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
@@ -470,6 +470,9 @@
       return Store.db.plan.filter(function (p) { return set[p.repId] && p.date >= from && p.date <= to; });
     },
     planOf: function (repId, date) { return Store.db.plan.filter(function (p) { return p.repId === repId && p.date === date; }); },
+    planSubmission: function (repId, date) {
+      return (Store.db.planSubmissions || []).filter(function (s) { return s.repId === repId && s.date === date; })[0] || null;
+    },
     visitForPlan: function (planId) { return Store.db.visits.filter(function (v) { return v.planId === planId; })[0]; },
     activityOf: function (repId, date) { return Store.db.activities.filter(function (a) { return a.repId === repId && a.date === date; })[0]; },
     lastVisit: function (repId) {

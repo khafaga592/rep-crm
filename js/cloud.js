@@ -61,12 +61,14 @@
       rows(client.from('sales').select('*')),
       rows(client.from('activities').select('*')),
       rows(client.from('audit_log').select('*').order('at', { ascending: false }).limit(200)),
-      rows(client.from('settings').select('*').limit(1))
+      rows(client.from('settings').select('*').limit(1)),
+      rows(client.from('plan_submissions').select('*'))
     ]).then(function (r) {
       var profiles = r[0], plines = r[1], areas = r[2], lines = r[3], products = r[4];
       var accounts = r[5], alines = r[6], aowners = r[7], physicians = r[8], cycle = r[9][0];
       var plan = r[10], visits = r[11], vprods = r[12], targets = r[13], sales = r[14];
       var activities = r[15], audit = r[16], settings = r[17][0] || {};
+      var subs = r[18] || [];
 
       var lineOf = {}; plines.forEach(function (x) { (lineOf[x.profile_id] = lineOf[x.profile_id] || []).push(x.line_id); });
       var accLines = {}; alines.forEach(function (x) { (accLines[x.account_id] = accLines[x.account_id] || []).push(x); });
@@ -130,7 +132,10 @@
         targets: targets.map(function (t) { return { id: t.id, repId: t.rep_id, cycleId: t.cycle_id, productId: t.product_id, am: +t.am, pm: +t.pm, ph: +t.ph }; }),
         sales: sales.map(function (s) { return { id: s.id, repId: s.rep_id, cycleId: s.cycle_id, productId: s.product_id, amount: +s.amount }; }),
         activities: activities.map(function (a) { return { id: a.id, repId: a.rep_id, date: a.activity_date, type: a.kind, half: a.half_day ? 'half' : 'full' }; }),
-        audit: audit.map(function (a) { return { id: String(a.id), at: a.at, userId: a.actor_id, userName: '', action: a.action, entity: a.entity, entityId: a.entity_id, detail: a.detail }; })
+        audit: audit.map(function (a) { return { id: String(a.id), at: a.at, userId: a.actor_id, userName: '', action: a.action, entity: a.entity, entityId: a.entity_id, detail: a.detail }; }),
+        planSubmissions: subs.map(function (s) {
+          return { repId: s.rep_id, date: s.plan_date, submittedAt: s.submitted_at, entryCount: s.entry_count, note: s.note };
+        })
       };
       return db;
     });
@@ -164,6 +169,48 @@
   function markPlanDone(planId) {
     if (!planId) return Promise.resolve();
     return client.from('plan_entries').update({ status: 'done' }).eq('id', planId).then(function (r) { if (r.error) throw new Error(r.error.message); });
+  }
+
+  /* ---------- خطة اليوم: كتابة بنود الخطة وتسليمها ---------- */
+  function uuid() {
+    if (global.crypto && global.crypto.randomUUID) return global.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  /* entries: [{accountId, goal}] — submit=true يسجّل وقت التسليم */
+  function savePlan(repId, date, entries, submit, note) {
+    entries = entries || [];
+    return client.from('plan_entries').select('*').eq('rep_id', repId).eq('plan_date', date).then(function (r) {
+      if (r.error) throw new Error(r.error.message);
+      var existing = r.data || [];
+      var keep = {}; entries.forEach(function (e) { keep[e.accountId] = e; });
+      var delIds = existing.filter(function (x) { return x.status === 'planned' && !keep[x.account_id]; }).map(function (x) { return x.id; });
+      var locked = {}; existing.forEach(function (x) { if (x.status !== 'planned') locked[x.account_id] = true; });
+      var ins = entries.filter(function (e) { return !locked[e.accountId]; }).map(function (e) {
+        return {
+          id: uuid(), rep_id: repId, plan_date: date, account_id: e.accountId,
+          visit_type: 'routine', goal: (e.goal || 'زيارة دورية'), status: 'planned'
+        };
+      });
+      var chain = Promise.resolve();
+      if (delIds.length) chain = chain.then(function () {
+        return client.from('plan_entries').delete().in('id', delIds).then(function (x) { if (x.error) throw new Error(x.error.message); });
+      });
+      if (ins.length) chain = chain.then(function () {
+        return client.from('plan_entries').insert(ins).then(function (x) { if (x.error) throw new Error(x.error.message); });
+      });
+      return chain.then(function () {
+        var row = { rep_id: repId, plan_date: date, entry_count: entries.length, note: note || null, updated_at: new Date().toISOString() };
+        if (submit) row.submitted_at = new Date().toISOString();
+        return client.from('plan_submissions').upsert(row, { onConflict: 'rep_id,plan_date' }).then(function (x) {
+          if (x.error) throw new Error(x.error.message);
+          return row.submitted_at || null;
+        });
+      });
+    });
   }
 
   function upsertUser(u) {
@@ -248,7 +295,7 @@
   global.Cloud = {
     enabled: enabled, init: init, session: session, signIn: signIn, signOut: signOut,
     hydrate: hydrate, pushVisit: pushVisit, changePassword: changePassword, passwordPage: passwordPage, reviewVisit: reviewVisit, markPlanDone: markPlanDone,
-    upsertUser: upsertUser, saveTargets: saveTargets, saveSettings: saveSettings, logAudit: logAudit,
+    upsertUser: upsertUser, saveTargets: saveTargets, saveSettings: saveSettings, logAudit: logAudit, savePlan: savePlan,
     loginPage: loginPage,
     get client() { return client; }
   };

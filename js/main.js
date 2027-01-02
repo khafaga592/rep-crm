@@ -34,6 +34,8 @@
     if (path === '/visit/new') return user.role === 'rep' ? { fn: P.visitStart, key: '/visit/new' } : { fn: P.team, key: '/team' };
     if (path === '/visit/start') return { fn: P.visitStart, key: '/visit/new' };
     if (path === '/visit/end') return { fn: P.visitEnd, key: '/visit/new' };
+    if (path === '/plan') return { fn: P.plan, key: '/today' };
+    if (path === '/plans') return { fn: P.plans, key: '/team' };
     if (path === '/visits') return { fn: P.visits, key: '/visits' };
     if (path === '/accounts') return { fn: P.accounts, key: '/accounts' };
     if (path === '/me') return { fn: P.me, key: '/me' };
@@ -68,7 +70,7 @@
     if (!user) { S.logout(); app.innerHTML = P.login(); decorate(); return; }
     var r = parseHash();
     var res = resolve(r.path, user);
-    if (user.role === 'rep' && ['/team', '/map', '/exceptions', '/approvals', '/settings', '/audit'].indexOf(r.path) >= 0) {
+    if (user.role === 'rep' && ['/team', '/plans', '/map', '/exceptions', '/approvals', '/settings', '/audit'].indexOf(r.path) >= 0) {
       go('#/today'); return;
     }
     var html;
@@ -120,6 +122,15 @@
           var el = document.getElementById('acc-search');
           if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
         }, 320);
+      });
+    }
+    var psearch = document.getElementById('plan-search');
+    if (psearch) {
+      psearch.addEventListener('input', function () {
+        var v = psearch.value.trim();
+        document.querySelectorAll('#plan-list .plan-row').forEach(function (row) {
+          row.style.display = (!v || row.textContent.indexOf(v) >= 0) ? '' : 'none';
+        });
       });
     }
     window.scrollTo({ top: 0 });
@@ -231,6 +242,30 @@
         renderSamples();
         break;
       }
+      case 'plan-toggle': {
+        var row = el.closest('.plan-row') || el;
+        row.classList.toggle('on');
+        var on = row.classList.contains('on');
+        var pill = row.querySelector('.pill');
+        if (pill) { pill.className = 'pill' + (on ? ' ok' : ''); pill.textContent = on ? '✓ مختار' : '＋'; }
+        updatePlanCount();
+        break;
+      }
+      case 'plan-save': savePlanAction(user, false); break;
+      case 'plan-submit': {
+        var n = document.querySelectorAll('.plan-row.on').length;
+        if (!n) { UI.toast('اختار حساب واحد على الأقل'); break; }
+        var min = S.db.settings.minDailyVisits || 6;
+        if (n < min) {
+          UI.openSheet('الخطة أقل من الحد اليومي', '<p class="small">اخترت ' + n + ' زيارة والحد اليومي ' + min + '. تبعتها كده؟</p>' +
+            '<div class="row" style="gap:6px;margin-top:12px"><button class="btn primary" data-action="plan-submit-force">أيوه، ابعتها</button>' +
+            '<button class="btn ghost" data-action="close-sheet">رجوع</button></div>');
+          break;
+        }
+        savePlanAction(user, true);
+        break;
+      }
+      case 'plan-submit-force': UI.closeSheet(); savePlanAction(user, true); break;
       case 'save-visit': saveVisit(user); break;
       case 'approve-visit': approveVisit(user, id); break;
       case 'reject-visit': rejectSheet(id); break;
@@ -258,6 +293,36 @@
       case 'export-rep': exportRep(id); break;
     }
   });
+
+  /* ---------- خطة اليوم ---------- */
+  function updatePlanCount() {
+    var el = document.getElementById('plan-count');
+    if (el) el.textContent = document.querySelectorAll('.plan-row.on').length + ' مختار';
+  }
+
+  function savePlanAction(user, submit) {
+    var q = new URLSearchParams(location.hash.split('?')[1] || '');
+    var date = q.get('date') || U.ymd(new Date());
+    var sel = [].slice.call(document.querySelectorAll('.plan-row.on')).map(function (r) { return r.getAttribute('data-id'); });
+    var goalEl = document.getElementById('plan-goal');
+    var goal = ((goalEl && goalEl.value) || '').trim() || 'زيارة دورية';
+    if (submit && !sel.length) { UI.toast('اختار حساب واحد على الأقل'); return; }
+    if (!(global.Cloud && Cloud.enabled())) { UI.toast('الكتابة على السيرفر مش مفعّلة في النسخة دي'); return; }
+    var entries = sel.map(function (id) { return { accountId: id, goal: goal }; });
+    var btns = document.querySelectorAll('[data-action="plan-save"],[data-action="plan-submit"]');
+    btns.forEach(function (b) { b.disabled = true; });
+    Cloud.savePlan(user.id, date, entries, submit, goal).then(function () {
+      return Cloud.hydrate().then(function (db) {
+        S.replaceDb(db);
+        render();
+        UI.toast(submit ? 'تم إرسال الخطة للمدير' : 'تم حفظ المسودة');
+      });
+    }).catch(function (e) {
+      btns.forEach(function (b) { b.disabled = false; });
+      UI.toast('تعذّر الحفظ — ' + String((e && e.message) || e).slice(0, 70));
+      console.warn('plan save failed', e);
+    });
+  }
 
   /* ---------- السحابة ---------- */
   function cloudBoot() {

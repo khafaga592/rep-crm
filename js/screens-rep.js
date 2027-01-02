@@ -76,7 +76,12 @@
     }).join('');
 
     return '<div class="page-head"><div class="t"><h1>خطة النهاردة</h1><p>' + U.fmtDate(new Date().toISOString()) + ' · ' + plan.length + ' زيارة مخططة</p></div>' +
-      '<a class="btn sm" href="#/visits">زياراتي</a></div>' +
+      '<div class="row" style="gap:6px"><a class="btn sm primary" href="#/plan">بناء الخطة</a><a class="btn sm ghost" href="#/visits">زياراتي</a></div></div>' +
+      (function () {
+        var sub = M.planSubmission(user.id, today);
+        if (!sub || !sub.submittedAt) return '<div class="note warn" style="margin-bottom:12px">خطة النهاردة لسه ما اتبعتتش للمدير — <a href="#/plan"><b>ابنِ الخطة وابعتها</b></a>.</div>';
+        return '<div class="note ok" style="margin-bottom:12px">خطة النهاردة اتبعتت الساعة <b>' + U.hhmm(sub.submittedAt) + '</b> · ' + (sub.entryCount || plan.length) + ' زيارة.</div>';
+      })() +
       (act ? '<div class="note info" style="margin-bottom:12px">النهاردة مسجل <b>' + UI.esc(act.type) + '</b>' + (act.half === 'half' ? ' (نصف يوم)' : '') + ' — مش متوقع زيارات.</div>' : '') +
       '<div class="card accent">' + UI.ring(planPct, 'إنجاز خطة النهاردة', done + ' من ' + plan.length + ' زيارة') + '</div>' +
       '<div class="grid g3" style="margin-bottom:12px">' +
@@ -85,8 +90,61 @@
       UI.stat('مبيعات / هدف', st.pct + '٪', UI.money(st.sold) + ' من ' + UI.money(st.target)) +
       '</div>' +
       '<div class="card"><div class="card-head"><h3>خطة اليوم</h3><a class="btn sm ghost" href="#/visit/new">＋ زيارة غير مخططة</a></div>' +
-      (rows ? '<div class="list">' + rows + '</div>' : '<div class="empty"><span class="big">▤</span>مفيش خطة مسجلة النهاردة.<br><a href="#/accounts">اختار حساب وابدأ زيارة</a></div>') +
+      (rows ? '<div class="list">' + rows + '</div>' : '<div class="empty"><span class="big">▤</span>مفيش خطة مسجلة النهاردة.<br><a href="#/plan">ابنِ خطة النهاردة وابعتها للمدير</a></div>') +
       '</div>';
+  };
+
+  /* ---------------- بناء خطة اليوم (مندوب) ---------------- */
+  pages.plan = function (ctx) {
+    var user = ctx.user;
+    var today = U.ymd(new Date());
+    var date = ctx.query.date || today;
+    var sub = M.planSubmission(user.id, date);
+    var entries = M.planOf(user.id, date);
+    var chosen = {}; entries.forEach(function (e) { chosen[e.accountId] = e.goal; });
+    var goalDefault = (sub && sub.note) || (entries[0] && entries[0].goal) || 'زيارة دورية';
+    var accs = S.db.accounts.filter(function (a) { return a.active !== false && (a.ownerIds || []).indexOf(user.id) >= 0; });
+    var rank = { 'A+': 0, 'A': 1, 'B': 2, 'C': 3 };
+    accs.sort(function (a, b) {
+      var ra = rank[a.class] === undefined ? 9 : rank[a.class], rb = rank[b.class] === undefined ? 9 : rank[b.class];
+      return ra - rb || String(a.name).localeCompare(String(b.name), 'ar');
+    });
+    var days = [0, 1, 2].map(function (n) { var d = new Date(); d.setDate(d.getDate() + n); return { date: U.ymd(d), label: n === 0 ? 'النهاردة' : n === 1 ? 'بكرة' : 'بعده' }; });
+    var dayLabel = date === today ? 'النهاردة' : U.fmtDateShort(date + 'T12:00:00');
+
+    var rows = accs.map(function (a) {
+      var on = !!chosen[a.id];
+      var last = S.db.visits.filter(function (v) { return v.repId === user.id && v.accountId === a.id; })
+        .sort(function (x, y) { return x.startAt < y.startAt ? 1 : -1; })[0];
+      return '<div class="item plan-row' + (on ? ' on' : '') + '" data-action="plan-toggle" data-id="' + a.id + '" style="cursor:pointer">' +
+        '<div class="body"><div class="name">' + UI.esc(a.name) + '</div>' +
+        '<div class="meta">' + UI.typeBadge(a.type) + UI.classBadge(a.class) +
+        '<span>' + UI.esc(M.area(a.areaId) ? M.area(a.areaId).name : '—') + '</span>' +
+        (last ? '<span>آخر زيارة: ' + U.fmtDateShort(last.date + 'T12:00:00') + '</span>' : '<span class="muted">مفيش زيارة قبل كده</span>') +
+        '</div></div>' +
+        '<div class="side"><span class="pill ' + (on ? 'ok' : '') + '">' + (on ? '✓ مختار' : '＋') + '</span></div></div>';
+    }).join('');
+
+    var statusCard = (sub && sub.submittedAt)
+      ? '<div class="note ok" style="margin-bottom:12px">خطة ' + dayLabel + ' اتبعتت الساعة <b>' + U.hhmm(sub.submittedAt) + '</b> · ' + (sub.entryCount || entries.length) + ' زيارة. لو عدّلت فيها، ابعتها تاني عشان المدير يشوف التعديل.</div>'
+      : '<div class="note warn" style="margin-bottom:12px">خطة ' + dayLabel + ' لسه ما اتبعتتش. المدير شايف إنها <b>مش مسلّمة</b> لحد ما تدوس إرسال.</div>';
+
+    return '<div class="page-head"><div class="t"><h1>بناء خطة اليوم</h1><p>' + U.fmtDate(date + 'T12:00:00') + ' · ' + accs.length + ' حساب متاح ليك</p></div>' +
+      '<a class="btn sm ghost" href="#/today">رجوع</a></div>' +
+      '<div class="chips" style="margin-bottom:10px">' + days.map(function (d) {
+        return '<a class="chip ' + (d.date === date ? 'on' : '') + '" href="#/plan?date=' + d.date + '">' + d.label + '</a>';
+      }).join('') + '</div>' +
+      statusCard +
+      '<div class="card"><div class="card-head"><h3>اختار حسابات الخطة</h3><span class="sub" id="plan-count">' + entries.length + ' مختار</span></div>' +
+      '<div class="search" style="margin-bottom:8px"><input class="input" id="plan-search" placeholder="ابحث باسم الحساب…" autocomplete="off"></div>' +
+      (rows ? '<div class="list" id="plan-list">' + rows + '</div>' : '<div class="empty">مفيش حسابات مسندة لك — كلّم مديرك.</div>') +
+      '</div>' +
+      '<div class="card"><div class="field"><label>هدف اليوم / ملاحظة للمدير</label>' +
+      '<input class="input" id="plan-goal" value="' + UI.esc(goalDefault) + '" placeholder="مثال: تغطية عيادات مدينة نصر"></div>' +
+      '<div class="row" style="gap:8px;margin-top:8px">' +
+      '<button class="btn ghost" data-action="plan-save" style="flex:1">حفظ كمسودة</button>' +
+      '<button class="btn primary" data-action="plan-submit" style="flex:1">إرسال الخطة للمدير</button></div>' +
+      '<p class="xs muted" style="margin-top:8px">الحد اليومي المتفق عليه ' + (S.db.settings.minDailyVisits || 6) + ' زيارات. الإرسال بيسجّل وقت التسليم وعدد الزيارات للمدير.</p></div>';
   };
 
   /* ---------------- بدء زيارة ---------------- */

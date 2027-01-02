@@ -23,6 +23,8 @@
     var totalDone = summary.reduce(function (s, x) { return s + x.done; }, 0);
     var pendingAll = M.pending(reps.map(function (r) { return r.id; })).length;
     var exc = M.exceptions(reps.map(function (r) { return r.id; }), date);
+    var todayY = U.ymd(new Date());
+    var subCount = reps.filter(function (r) { var sb = M.planSubmission(r.id, todayY); return !!(sb && sb.submittedAt); }).length;
 
     var rows = summary.sort(function (a, b) { return (b.done / (b.plan || 1)) - (a.done / (a.plan || 1)); }).map(function (x) {
       var pct = x.plan ? Math.round(x.done / x.plan * 100) : 0;
@@ -46,8 +48,67 @@
       UI.stat('موافقات معلّقة', pendingAll, 'محتاجة قرارك') +
       UI.stat('استثناءات', exc.length, 'في ' + U.fmtDateShort(date + 'T12:00:00')) +
       '</div>' +
+      '<a class="card accent" href="#/plans" style="display:block;margin-bottom:12px;text-decoration:none"><div class="row"><div style="flex:1"><b>خطط اليوم</b><p class="xs muted" style="margin-top:2px">' + subCount + ' من ' + reps.length + ' مندوب سلّم خطته النهاردة — شوف مين سلّم ومين لأ</p></div><span class="muted">›</span></div></a>' +
       '<div class="card"><div class="card-head"><h3>حالة كل مندوب</h3><span class="sub">اضغط على الاسم لكارت المندوب</span></div>' +
       (rows || '<div class="empty">لا يوجد مندوبون تحت صلاحيتك</div>') + '</div>';
+  };
+
+  /* ---------------- ١ب) خطط اليوم: مين سلّم ومين لأ ---------------- */
+  pages.plans = function (ctx) {
+    var user = ctx.user, reps = repsOf(user);
+    var today = U.ymd(new Date());
+    var date = ctx.query.date || today;
+    var rows = reps.map(function (r) {
+      var sub = M.planSubmission(r.id, date);
+      var plan = M.planOf(r.id, date);
+      var done = M.visitsOf(r.id).filter(function (v) { return v.date === date && v.status !== 'rejected'; }).length;
+      return {
+        rep: r, sub: sub, submittedAt: (sub && sub.submittedAt) || null,
+        count: (sub && sub.entryCount) || plan.length, done: done, note: sub && sub.note
+      };
+    });
+    var subs = rows.filter(function (x) { return !!x.submittedAt; })
+      .sort(function (a, b) { return a.submittedAt < b.submittedAt ? -1 : 1; });
+    var miss = rows.filter(function (x) { return !x.submittedAt; })
+      .sort(function (a, b) { return String(a.rep.name).localeCompare(String(b.rep.name), 'ar'); });
+    var totalPlanned = subs.reduce(function (s, x) { return s + x.count; }, 0);
+    var totalDone = subs.reduce(function (s, x) { return s + x.done; }, 0);
+    var pct = reps.length ? Math.round(subs.length / reps.length * 100) : 0;
+
+    var subRows = subs.map(function (x) {
+      return '<div class="item" data-action="open-rep" data-id="' + x.rep.id + '" style="cursor:pointer">' +
+        '<div class="body"><div class="name">' + UI.esc(x.rep.name) + '</div>' +
+        '<div class="meta"><span>' + UI.esc(M.area(x.rep.areaId) ? M.area(x.rep.areaId).name : '—') + '</span>' +
+        '<span>سلّم الساعة <b>' + U.hhmm(x.submittedAt) + '</b></span>' +
+        (x.note ? '<span>' + UI.esc(x.note) + '</span>' : '') + '</div></div>' +
+        '<div class="side"><b class="mono">' + x.count + '</b><span class="xs muted">زيارة مخططة</span>' +
+        (x.done ? '<span class="pill ok">' + x.done + ' تمت</span>' : '') + '</div></div>';
+    }).join('');
+
+    var missRows = miss.map(function (x) {
+      return '<div class="item" data-action="open-rep" data-id="' + x.rep.id + '" style="cursor:pointer">' +
+        '<div class="body"><div class="name">' + UI.esc(x.rep.name) + '</div>' +
+        '<div class="meta"><span>' + UI.esc(M.area(x.rep.areaId) ? M.area(x.rep.areaId).name : '—') + '</span>' +
+        '<span class="muted">' + (x.sub ? 'فيه مسودة من غير إرسال' : 'مفيش خطة ولا مسودة') + '</span></div></div>' +
+        '<div class="side"><span class="pill bad">لم يرسل</span></div></div>';
+    }).join('');
+
+    var days = [0, 1].map(function (n) { var d = new Date(); d.setDate(d.getDate() + n); return { date: U.ymd(d), label: n === 0 ? 'النهاردة' : 'بكرة' }; });
+
+    return '<div class="page-head"><div class="t"><h1>خطط اليوم</h1><p>' + U.fmtDate(date + 'T12:00:00') + ' · ' + reps.length + ' مندوب تحت صلاحيتك</p></div>' +
+      '<a class="btn sm ghost" href="#/team">خطة الفريق</a></div>' +
+      '<div class="chips" style="margin-bottom:10px">' + days.map(function (d) {
+        return '<a class="chip ' + (d.date === date ? 'on' : '') + '" href="#/plans?date=' + d.date + '">' + d.label + '</a>';
+      }).join('') + '</div>' +
+      '<div class="grid g3" style="margin-bottom:12px">' +
+      UI.stat('سلّموا الخطة', subs.length + '/' + reps.length, pct + '٪ من الفريق') +
+      UI.stat('زيارات مخططة', totalPlanned, 'من اللي سلّموا') +
+      UI.stat('لم يرسل', miss.length, 'محتاجين متابعة', miss.length ? 'warn' : '') +
+      '</div>' +
+      '<div class="card"><div class="card-head"><h3>سلّموا (' + subs.length + ')</h3><span class="sub">بالترتيب حسب وقت الإرسال</span></div>' +
+      (subRows || '<div class="empty">محدش سلّم خطة ' + (date === today ? 'النهاردة' : 'لليوم ده') + ' لسه</div>') + '</div>' +
+      '<div class="card"><div class="card-head"><h3>لم يرسل (' + miss.length + ')</h3><span class="sub">' + (totalDone ? totalDone + ' زيارة تمت من اللي سلّموا' : '') + '</span></div>' +
+      (missRows || '<div class="empty">كل الفريق سلّم — تمام</div>') + '</div>';
   };
 
   /* ---------------- ٢) أين الجميع الآن ---------------- */
