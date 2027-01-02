@@ -183,6 +183,16 @@
   /* entries: [{accountId, goal}] — submit=true يسجّل وقت التسليم */
   function savePlan(repId, date, entries, submit, note) {
     entries = entries || [];
+    /* كل بند خطة لازم يكون مربوط بدورة مبيعات — نختار الدورة اللي تغطي التاريخ */
+    return client.from('cycles').select('*').then(function (rc) {
+      if (rc.error) throw new Error(rc.error.message);
+      var cyc = (rc.data || []).filter(function (c) { return c.starts_on <= date && c.ends_on >= date; })[0];
+      if (!cyc) throw new Error('مفيش دورة مبيعات تغطي تاريخ ' + date + ' — كلّم الأدمن');
+      return savePlanInCycle(repId, date, entries, submit, note, cyc.id);
+    });
+  }
+
+  function savePlanInCycle(repId, date, entries, submit, note, cycleId) {
     return client.from('plan_entries').select('*').eq('rep_id', repId).eq('plan_date', date).then(function (r) {
       if (r.error) throw new Error(r.error.message);
       var existing = r.data || [];
@@ -191,8 +201,8 @@
       var locked = {}; existing.forEach(function (x) { if (x.status !== 'planned') locked[x.account_id] = true; });
       var ins = entries.filter(function (e) { return !locked[e.accountId]; }).map(function (e) {
         return {
-          id: uuid(), rep_id: repId, plan_date: date, account_id: e.accountId,
-          visit_type: 'routine', goal: (e.goal || 'زيارة دورية'), status: 'planned'
+          id: uuid(), cycle_id: cycleId, rep_id: repId, plan_date: date, account_id: e.accountId,
+          visit_type: 'single', goal: (e.goal || 'زيارة دورية'), status: 'planned'
         };
       });
       var chain = Promise.resolve();
